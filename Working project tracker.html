@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Group Project Tracker</title>
+
+<style>
+:root {
+  --bg: #eef4f8;
+  --box: #ffffff;
+  --text: #000000;
+}
+
+body {
+  font-family: Arial, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  padding: 20px;
+  transition: background 0.4s, color 0.4s;
+}
+
+.container {
+  max-width: 750px;
+  margin: auto;
+  background: var(--box);
+  padding: 20px;
+  border-radius: 8px;
+  transition: background 0.4s;
+}
+
+h2 { text-align: center; }
+
+.task {
+  display: flex;
+  gap: 8px;
+  margin: 6px 0;
+}
+
+progress {
+  width: 100%;
+  height: 20px;
+}
+
+.hidden { display: none; }
+
+input, select, button {
+  width: 100%;
+  padding: 8px;
+  margin-top: 6px;
+}
+
+.reset {
+  background: #e74c3c;
+  color: white;
+  margin-top: 15px;
+}
+
+.theme {
+  margin-bottom: 15px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+  <h2>Team Progress</h2>
+  <progress id="teamProgress" value="0" max="100"></progress>
+
+  <div class="theme">
+    <label><strong>Theme</strong></label>
+    <select onchange="setTheme(this.value)">
+      <option value="default">Calm Blue (Default)</option>
+      <option value="green">Soft Green</option>
+      <option value="beige">Warm Beige</option>
+      <option value="lavender">Lavender Mist</option>
+      <option value="dark">Dark Focus</option>
+    </select>
+  </div>
+
+  <button class="reset" onclick="resetAll()">Reset All Data</button>
+
+  <div id="loginBox">
+    <h2>Login</h2>
+    <input id="username" placeholder="Enter your name">
+    <select id="role">
+      <option value="">Select Role</option>
+      <option>Role 1</option>
+      <option>Role 2</option>
+      <option>Role 3</option>
+      <option>Role 4</option>
+    </select>
+    <button onclick="login()">Login</button>
+  </div>
+
+  <div id="dashboard" class="hidden">
+    <h2 id="welcome"></h2>
+
+    <h3>Your Tasks</h3>
+    <div id="tasks"></div>
+
+    <h3>Your Progress</h3>
+    <progress id="myProgress" value="0" max="100"></progress>
+
+    <button onclick="logout()">Logout</button>
+  </div>
+
+</div>
+
+<script>
+let currentRole = null;
+
+/* ---------- STORAGE ---------- */
+function loadData() {
+  return JSON.parse(localStorage.getItem("groupData")) || {};
+}
+
+function saveData(data) {
+  localStorage.setItem("groupData", JSON.stringify(data));
+}
+
+/* ---------- LOGIN ---------- */
+function login() {
+  const name = username.value.trim();
+  const role = roleSelect.value;
+
+  if (!name || !role) {
+    alert("Enter name and select role");
+    return;
+  }
+
+  const data = loadData();
+
+  if (data[role] && data[role].name !== name) {
+    alert("This role is already taken.");
+    return;
+  }
+
+  if (!data[role]) {
+    data[role] = {
+      name,
+      tasks: Array.from({ length: 5 }, (_, i) => ({
+        title: "Task " + (i + 1),
+        done: false
+      }))
+    };
+  }
+
+  saveData(data);
+  currentRole = role;
+
+  loginBox.classList.add("hidden");
+  dashboard.classList.remove("hidden");
+  welcome.innerText = `${name} (${role})`;
+
+  renderTasks();
+  updateProgress();
+}
+
+/* ---------- LOGOUT ---------- */
+function logout() {
+  currentRole = null;
+  dashboard.classList.add("hidden");
+  loginBox.classList.remove("hidden");
+}
+
+/* ---------- TASKS ---------- */
+function renderTasks() {
+  const data = loadData();
+  const user = data[currentRole];
+  tasks.innerHTML = "";
+
+  user.tasks.forEach(task => {
+    const div = document.createElement("div");
+    div.className = "task";
+
+    const check = document.createElement("input");
+    check.type = "checkbox";
+    check.checked = task.done;
+    check.onchange = () => {
+      task.done = check.checked;
+      saveData(data);
+      updateProgress();
+    };
+
+    const text = document.createElement("input");
+    text.value = task.title;
+    text.onchange = () => {
+      task.title = text.value;
+      saveData(data);
+    };
+
+    div.append(check, text);
+    tasks.appendChild(div);
+  });
+}
+
+/* ---------- PROGRESS ---------- */
+function updateProgress() {
+  const data = loadData();
+  let teamDone = 0;
+  let teamTotal = 0;
+
+  Object.values(data).forEach(m => {
+    teamDone += m.tasks.filter(t => t.done).length;
+    teamTotal += m.tasks.length;
+  });
+
+  teamProgress.value = teamTotal ? (teamDone / teamTotal) * 100 : 0;
+
+  if (currentRole) {
+    const user = data[currentRole];
+    myProgress.value =
+      (user.tasks.filter(t => t.done).length / user.tasks.length) * 100;
+  }
+}
+
+/* ---------- RESET ---------- */
+function resetAll() {
+  if (!confirm("Reset ALL data?")) return;
+  localStorage.removeItem("groupData");
+  location.reload();
+}
+
+/* ---------- THEMES ---------- */
+function setTheme(theme) {
+  const root = document.documentElement;
+
+  const themes = {
+    default: { bg: "#eef4f8", box: "#ffffff", text: "#000000" },
+    green: { bg: "#e8f5e9", box: "#ffffff", text: "#1b5e20" },
+    beige: { bg: "#f5f0e6", box: "#ffffff", text: "#4e342e" },
+    lavender: { bg: "#f3e5f5", box: "#ffffff", text: "#4a148c" },
+    dark: { bg: "#121212", box: "#1e1e1e", text: "#ffffff" }
+  };
+
+  const t = themes[theme];
+  root.style.setProperty("--bg", t.bg);
+  root.style.setProperty("--box", t.box);
+  root.style.setProperty("--text", t.text);
+
+  localStorage.setItem("theme", theme);
+}
+
+/* ---------- LOAD THEME ---------- */
+const savedTheme = localStorage.getItem("theme");
+if (savedTheme) setTheme(savedTheme);
+
+/* ---------- ELEMENTS ---------- */
+const username = document.getElementById("username");
+const roleSelect = document.getElementById("role");
+const loginBox = document.getElementById("loginBox");
+const dashboard = document.getElementById("dashboard");
+const welcome = document.getElementById("welcome");
+const tasks = document.getElementById("tasks");
+const myProgress = document.getElementById("myProgress");
+const teamProgress = document.getElementById("teamProgress");
+
+updateProgress();
+</script>
+
+</body>
+</html>
